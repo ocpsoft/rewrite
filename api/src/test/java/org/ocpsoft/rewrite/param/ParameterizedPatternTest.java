@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -295,6 +296,54 @@ public class ParameterizedPatternTest
 
       Map<Parameter<?>, String> results = path.parse("/").getParameters(context);
       assertThat(results).isNotNull();
+   }
+
+   @Test
+   public void testLiteralMatchesAreExactAndHaveNoParameters()
+   {
+      ParameterizedPatternParser path = new RegexParameterizedPatternParser("/v1.0/items+");
+      ParameterizedPatternResult hit = path.parse("/v1.0/items+");
+
+      assertThat(hit.matches()).isTrue();
+      assertThat(hit.isValid(event, context)).isTrue();
+      assertThat(hit.submit(event, context)).isTrue();
+      assertThat(hit.getParameters(context)).isEmpty();
+      assertThat(path.parse("/v1.0/items+/").matches()).isFalse();
+      assertThat(path.parse("/v1x0/items").matches()).isFalse();
+   }
+
+   @Test
+   public void testCustomCompiledPatternCanChangeLiteralMatching()
+   {
+      ParameterizedPatternParser path = new RegexParameterizedPatternParser("/items") {
+         @Override
+         public Pattern getCompiledPattern(ParameterStore store)
+         {
+            return Pattern.compile(getPattern(), Pattern.CASE_INSENSITIVE);
+         }
+      };
+
+      assertThat(path.parse("/ITEMS").matches()).isTrue();
+   }
+
+   @Test
+   public void testPrefixMismatchDoesNotSubmitParameters()
+   {
+      ParameterizedPatternParser path = new RegexParameterizedPatternParser("/items/{id}");
+      ParameterStore store = DefaultParameterStore.getInstance(context);
+      initialize(store, path);
+      ParameterizedPatternResult miss = path.parse("/other/42");
+
+      assertThat(miss.matches()).isFalse();
+      assertThat(miss.isValid(event, context)).isFalse();
+      assertThat(miss.submit(event, context)).isFalse();
+      assertThat(miss.getParameters(context)).isEmpty();
+      assertThat(DefaultParameterValueStore.getInstance(context).retrieve(store.get("id"))).isNull();
+
+      ParameterizedPatternResult hit = path.parse("/items/17");
+      assertThat(hit.submit(event, context)).isTrue();
+      assertThat(hit.getParameters(context)).containsEntry(store.get("id"), "17");
+      assertThat(miss.getParameters(context)).isEmpty();
    }
 
    @Test

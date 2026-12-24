@@ -17,6 +17,7 @@ package org.ocpsoft.rewrite.param;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -43,8 +44,11 @@ public class RegexParameterizedPatternParser implements ParameterizedPatternPars
    private static final char[] REGEX_ESCAPE_END = new char[] { '\\', 'E' };
    private static final char[] REGEX_ESCAPE_BEGIN = new char[] { '\\', 'Q' };
    private static final String DEFAULT_PARAMETER_PATTERN = ".*";
+   private static final ParameterizedPatternResult LITERAL_MATCH = new RegexParameterizedPatternMatchResult(true);
+   private static final ParameterizedPatternResult NO_MATCH = new RegexParameterizedPatternMatchResult(false);
    private Pattern compiledPattern;
    private final String pattern;
+   private final String literalPrefix;
    private final char[] chars;
    private final List<RegexGroup> groups = new ArrayList<RegexGroup>();
    private RegexParameterizedPatternBuilder builder;
@@ -97,6 +101,10 @@ public class RegexParameterizedPatternParser implements ParameterizedPatternPars
       this.chars = pattern.toCharArray();
       this.type = type;
       this.groups.addAll(getGroups(type, chars));
+
+      int end = groups.isEmpty() ? pattern.length() : groups.get(0).getCapture().getStart();
+      String prefix = pattern.substring(0, end);
+      this.literalPrefix = prefix.indexOf('\\') < 0 ? prefix : null;
    }
 
    protected static List<RegexGroup> getGroups(final CaptureType type, final char[] chars)
@@ -161,7 +169,16 @@ public class RegexParameterizedPatternParser implements ParameterizedPatternPars
    @Override
    public ParameterizedPatternResult parse(final String value)
    {
-      return new RegexParameterizedPatternMatchResult(groups, getCompiledPattern(store).matcher(value));
+      Pattern regex = getCompiledPattern(store);
+      // A custom compiled pattern can change the meaning of the literal text.
+      if (regex == compiledPattern && literalPrefix != null)
+      {
+         if (groups.isEmpty())
+            return value.equals(literalPrefix) ? LITERAL_MATCH : NO_MATCH;
+         if (!value.startsWith(literalPrefix))
+            return NO_MATCH;
+      }
+      return new RegexParameterizedPatternMatchResult(groups, regex.matcher(value));
    }
 
    public Pattern getCompiledPattern(ParameterStore store)
@@ -344,9 +361,15 @@ public class RegexParameterizedPatternParser implements ParameterizedPatternPars
 
    private static class RegexParameterizedPatternMatchResult implements ParameterizedPatternResult
    {
-      private Matcher matcher;
-      private List<RegexGroup> groups;
+      private final Matcher matcher;
+      private final List<RegexGroup> groups;
       private Boolean matched;
+
+      private RegexParameterizedPatternMatchResult(boolean matched)
+      {
+         this(Collections.emptyList(), null);
+         this.matched = matched;
+      }
 
       public RegexParameterizedPatternMatchResult(List<RegexGroup> groups, Matcher matcher)
       {
@@ -374,7 +397,7 @@ public class RegexParameterizedPatternParser implements ParameterizedPatternPars
          Map<Parameter<?>, String> values = new LinkedHashMap<Parameter<?>, String>();
          ParameterStore store = DefaultParameterStore.getInstance(context);
 
-         if (matcher.matches())
+         if (matches())
          {
             for (RegexGroup group : groups)
             {
