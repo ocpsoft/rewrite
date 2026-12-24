@@ -15,6 +15,7 @@
  */
 package org.ocpsoft.rewrite.param;
 
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,7 +39,7 @@ import org.ocpsoft.rewrite.util.ServiceLogger;
  */
 public class DefaultParameterValueStore implements ParameterValueStore, Iterable<Entry<Parameter<?>, String>>
 {
-   Map<Parameter<?>, String> map = new LinkedHashMap<Parameter<?>, String>();
+   Map<Parameter<?>, String> map = Collections.emptyMap();
    private static List<GlobalParameterProvider> providers;
    private static final Logger log = Logger.getLogger(DefaultParameterValueStore.class);
 
@@ -63,7 +64,7 @@ public class DefaultParameterValueStore implements ParameterValueStore, Iterable
    {
       for (Entry<Parameter<?>, String> entry : instance)
       {
-         map.put(entry.getKey(), entry.getValue());
+         put(entry.getKey(), entry.getValue());
       }
    }
 
@@ -94,11 +95,18 @@ public class DefaultParameterValueStore implements ParameterValueStore, Iterable
          {
             value = transposition.transpose(event, context, value);
          }
-         map.put(param, value);
+         put(param, value);
          result = true;
       }
 
       return result;
+   }
+
+   private void put(Parameter<?> parameter, String value)
+   {
+      if (map.isEmpty())
+         map = new LinkedHashMap<Parameter<?>, String>();
+      map.put(parameter, value);
    }
 
    private boolean supportsSubmission(Rewrite event, EvaluationContext context, Parameter<?> param, String value)

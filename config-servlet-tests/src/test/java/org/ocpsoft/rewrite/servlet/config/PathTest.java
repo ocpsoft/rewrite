@@ -24,6 +24,7 @@ import org.ocpsoft.rewrite.event.Rewrite;
 import org.ocpsoft.rewrite.mock.MockEvaluationContext;
 import org.ocpsoft.rewrite.mock.MockRewrite;
 import org.ocpsoft.rewrite.param.DefaultParameterStore;
+import org.ocpsoft.rewrite.param.DefaultParameterValueStore;
 import org.ocpsoft.rewrite.param.Parameter;
 import org.ocpsoft.rewrite.param.ParameterStore;
 import org.ocpsoft.rewrite.param.Parameterized;
@@ -87,6 +88,19 @@ public class PathTest
    public void testMatchesLiteral()
    {
       assertThat(Path.matches("/application/path").evaluate(rewrite, new MockEvaluationContext())).isTrue();
+   }
+
+   @Test
+   public void testDecodesInboundPathOnceBeforeRemovingContextPath()
+   {
+      Mockito.when(request.getRequestURI()).thenReturn("/con%74ext/caf%C3%A9/a+b%252F");
+      Path path = Path.matches("/caf\u00e9/{item}");
+      MockEvaluationContext context = new MockEvaluationContext();
+      ParameterUtils.initialize(context, path);
+
+      assertThat(path.evaluate(rewrite, context)).isTrue();
+      Parameter<?> item = DefaultParameterStore.getInstance(context).get("item");
+      assertThat(DefaultParameterValueStore.getInstance(context).retrieve(item)).isEqualTo("a+b%2F");
    }
 
    @Test

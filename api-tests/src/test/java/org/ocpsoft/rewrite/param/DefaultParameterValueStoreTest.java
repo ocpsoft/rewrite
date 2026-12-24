@@ -41,6 +41,27 @@ public class DefaultParameterValueStoreTest
    }
 
    @Test
+   public void testCopiesKeepTheirOwnSubmittedValuesInOrder()
+   {
+      ParameterStore store = DefaultParameterStore.getInstance(context);
+      Parameter<?> first = store.get("first", new DefaultParameter("first"));
+      Parameter<?> second = store.get("second", new DefaultParameter("second"));
+      DefaultParameterValueStore original = new DefaultParameterValueStore();
+      DefaultParameterValueStore emptyCopy = new DefaultParameterValueStore(original);
+
+      assertThat(original.submit(event, context, first, "one")).isTrue();
+      DefaultParameterValueStore copy = new DefaultParameterValueStore(original);
+      assertThat(copy.submit(event, context, second, "two")).isTrue();
+
+      assertThat(emptyCopy.iterator().hasNext()).isFalse();
+      assertThat(emptyCopy.retrieve(first)).isNull();
+      assertThat(original.retrieve(second)).isNull();
+      assertThat(copy.retrieve(first)).isEqualTo("one");
+      assertThat(copy.retrieve(second)).isEqualTo("two");
+      assertThat(copy).extracting(entry -> entry.getValue()).containsExactly("one", "two");
+   }
+
+   @Test
    public void testSubmitSimpleValue()
    {
       ParameterStore store = DefaultParameterStore.getInstance(context);

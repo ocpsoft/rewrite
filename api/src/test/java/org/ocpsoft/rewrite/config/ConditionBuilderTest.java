@@ -15,7 +15,11 @@
  */
 package org.ocpsoft.rewrite.config;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.Test;
+import org.ocpsoft.rewrite.MockEvaluationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,6 +29,30 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public class ConditionBuilderTest
 {
+
+   @Test
+   public void testFailedAndSkipsTheRightCondition()
+   {
+      Condition unexpected = (event, context) -> {
+         throw new AssertionError("The right condition must be skipped");
+      };
+
+      assertThat(new False().and(unexpected).evaluate(null, null)).isFalse();
+      assertThat(new False().andNot(unexpected).evaluate(null, null)).isFalse();
+   }
+
+   @Test
+   public void testSuccessfulOrStillEvaluatesTheRightConditionWithItsNegation()
+   {
+      MockEvaluationContext context = new MockEvaluationContext();
+      List<Boolean> negations = new ArrayList<>();
+      Condition right = (event, ctx) -> negations.add(Conditions.isNegated(ctx));
+
+      assertThat(new True().or(right).evaluate(null, context)).isTrue();
+      assertThat(new True().orNot(right).evaluate(null, context)).isTrue();
+      assertThat(negations).containsExactly(false, true);
+      assertThat(Conditions.isNegated(context)).isFalse();
+   }
 
    @Test
    public void testTrueAndTrueIsTrue()

@@ -37,7 +37,7 @@ import org.ocpsoft.rewrite.servlet.http.event.HttpOutboundServletRewrite;
 import org.ocpsoft.rewrite.servlet.http.event.HttpServletRewrite;
 import org.ocpsoft.rewrite.servlet.spi.RequestParameterProvider;
 import org.ocpsoft.urlbuilder.Address;
-import org.ocpsoft.urlbuilder.AddressBuilder;
+import org.ocpsoft.urlbuilder.util.Decoder;
 
 /**
  * A {@link Condition} that inspects the value of {@link HttpServletRewrite#getRequestPath()}
@@ -118,7 +118,7 @@ public abstract class Path extends HttpCondition implements Parameterized
    @Override
    public boolean evaluateHttp(final HttpServletRewrite event, final EvaluationContext context)
    {
-      String url = null;
+      String url;
 
       if (event instanceof HttpOutboundServletRewrite)
       {
@@ -128,7 +128,11 @@ public abstract class Path extends HttpCondition implements Parameterized
             return false;
       }
       else
-         url = AddressBuilder.begin().pathDecoded(event.getInboundAddress().getPath()).buildLiteral().toString();
+      {
+         url = event.getInboundAddress().getPath();
+         if (url.indexOf('%') >= 0)
+            url = Decoder.path(url);
+      }
 
       String contextPath = event.getContextPath();
       if (!contextPath.equals("/") && url.startsWith(contextPath))
