@@ -43,7 +43,7 @@ public abstract class DefaultConditionBuilder implements ConditionBuilder
          @Override
          public boolean evaluate(Rewrite event, EvaluationContext context)
          {
-            return And.all(self, condition).evaluate(event, context);
+            return self.evaluate(event, context) && condition.evaluate(event, context);
          }
 
          @Override
@@ -62,12 +62,13 @@ public abstract class DefaultConditionBuilder implements ConditionBuilder
       if (condition == null)
          return this;
 
+      final Condition negated = Not.any(condition);
       return new DefaultConditionBuilderInternal(self, condition) {
 
          @Override
          public boolean evaluate(Rewrite event, EvaluationContext context)
          {
-            return And.all(self, Not.any(condition)).evaluate(event, context);
+            return self.evaluate(event, context) && negated.evaluate(event, context);
          }
 
          @Override
@@ -91,7 +92,8 @@ public abstract class DefaultConditionBuilder implements ConditionBuilder
          @Override
          public boolean evaluate(Rewrite event, EvaluationContext context)
          {
-            return Or.any(self, condition).evaluate(event, context);
+            // Like Or.any, evaluate both sides so that conditions can submit parameters.
+            return self.evaluate(event, context) | condition.evaluate(event, context);
          }
 
          @Override
@@ -110,11 +112,12 @@ public abstract class DefaultConditionBuilder implements ConditionBuilder
       if (condition == null)
          return this;
 
+      final Condition negated = Not.any(condition);
       return new DefaultConditionBuilderInternal(self, condition) {
          @Override
          public boolean evaluate(Rewrite event, EvaluationContext context)
          {
-            return Or.any(self, Not.any(condition)).evaluate(event, context);
+            return self.evaluate(event, context) | negated.evaluate(event, context);
          }
 
          @Override
