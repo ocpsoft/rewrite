@@ -1,7 +1,10 @@
 package org.ocpsoft.rewrite.faces;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import javax.faces.application.NavigationHandler;
 import javax.faces.context.FacesContext;
@@ -74,7 +77,14 @@ public class RewritePhaseListener implements PhaseListener
       ArrayList<DeferredOperation> operations = PhaseOperation.getSortedPhaseOperations(request);
       if (operations != null)
       {
-         for (final DeferredOperation deferredOperation : operations) {
+         Set<DeferredOperation> executed = Collections.newSetFromMap(new IdentityHashMap<DeferredOperation, Boolean>());
+         int index = 0;
+         while (index < operations.size())
+         {
+            final DeferredOperation deferredOperation = operations.get(index++);
+            if (!executed.add(deferredOperation))
+               continue;
+
             PhaseOperation<?> operation = deferredOperation.getOperation();
             if (operation.getBeforePhases().contains(event.getPhaseId())
                      || operation.getBeforePhases().contains(PhaseId.ANY_PHASE))
@@ -102,7 +112,14 @@ public class RewritePhaseListener implements PhaseListener
       ArrayList<DeferredOperation> operations = PhaseOperation.getSortedPhaseOperations(request);
       if (operations != null)
       {
-         for (final DeferredOperation deferredOperation : operations) {
+         Set<DeferredOperation> executed = Collections.newSetFromMap(new IdentityHashMap<DeferredOperation, Boolean>());
+         int index = 0;
+         while (index < operations.size())
+         {
+            final DeferredOperation deferredOperation = operations.get(index++);
+            if (!executed.add(deferredOperation))
+               continue;
+
             PhaseOperation<?> operation = deferredOperation.getOperation();
             if (operation.getAfterPhases().contains(event.getPhaseId())
                      || operation.getAfterPhases().contains(PhaseId.ANY_PHASE))
